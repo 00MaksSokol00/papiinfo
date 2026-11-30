@@ -494,6 +494,22 @@
 
     <!-- ВКЛАДКА 6: АДМИН-ПАНЕЛЬ (ОБЛАЧНАЯ СИНХРОНИЗАЦИЯ И ЖУРНАЛ ОЦЕНОК) -->
     <section id="section-admin" class="hidden space-y-6">
+      <section class="bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-3">
+        <h3 class="text-lg font-bold">Фото блюд</h3>
+        <form id="dish-photo-form" class="space-y-3" onsubmit="event.preventDefault(); saveChosenPhoto()">
+          <fieldset id="dish-photo-controls" class="space-y-3">
+            <div class="grid sm:grid-cols-2 gap-3">
+              <label class="text-sm">Раздел меню<select id="photo-category" class="block w-full mt-1 p-2 rounded bg-slate-950" onchange="fillPhotoDishes()"></select></label>
+              <label class="text-sm">Блюдо<select id="photo-dish" class="block w-full mt-1 p-2 rounded bg-slate-950" onchange="resetPhotoChoice()"></select></label>
+            </div>
+            <img id="photo-preview" hidden alt="Предпросмотр фотографии блюда" style="max-width:100%;width:220px;height:150px;object-fit:contain;border-radius:10px;background:#020617" onload="this.hidden=false" onerror="this.hidden=true">
+            <label class="text-sm block">Выбрать новое фото (JPEG, PNG или WebP)<input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp" class="block mt-1 max-w-full text-sm" onchange="preparePhotoChoice()"></label>
+            <button id="photo-save" type="submit" disabled class="rounded-xl px-4 py-2 bg-amber-500 text-slate-950 font-bold disabled:opacity-40">Сохранить фото</button>
+          </fieldset>
+          <p id="photo-status" role="status" class="text-sm text-slate-300"></p>
+        </form>
+      </section>
+
       <div class="bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-800">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
@@ -596,9 +612,8 @@
       const request = {action, token, data};
       return fetch('/api/portal', {method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify(request)}).then(async response => {
-        if (!response.ok) throw Error('Сервер недоступен');
-        const result = await response.json();
-        if (!result.ok) throw Error(result.error || 'Запрос отклонён');
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok) throw Error(result.error || 'Запрос отклонён');
         return result;
       });
     }
@@ -1389,6 +1404,7 @@
       }
       api('logout').catch(() => {});
       currentStaff = null;
+      photoVersions={}; photoLoads.clear(); photoChoice=null;
       updateHelpAccess();
       sessionToken = '';
       cloudResults = [];
@@ -1416,6 +1432,7 @@
           btn.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition';
         }
       });
+      if (tab === 'admin') fillPhotoCategories();
       const activeSec = document.getElementById('section-' + tab);
       if (activeSec) activeSec.classList.remove('hidden');
       const activeBtn = document.getElementById('tab-' + tab);
@@ -1667,13 +1684,129 @@
     }
 
     // ================= БЛОК ФОТОГРАФИЙ 16:9 С ПОЛНОЭКРАННЫМ ЗУМОМ =================
+    let photoVersions = {};
+    const photoLoads = new Map();
+    let photoChoice = null, photoSequence = 0;
+    const photoEl = key => document.getElementById('photo-' + key);
+    const photoDefault = item => item.image || ('images/' + item.id + '.jpg');
+    function fetchDishPhoto(id,version) {
+      const key = id + ':' + version;
+      if (!photoLoads.has(key)) {
+        const job = api('read_photo',{id}).then(result=>{
+          if (!result.ok || result.revision !== version || !result.jpeg) throw Error();
+          return 'data:image/jpeg;base64,' + result.jpeg;
+        }).catch(err=>{ photoLoads.delete(key); throw err; });
+        photoLoads.set(key,job);
+      }
+      return photoLoads.get(key);
+    }
+    async function showDishPhoto(img,id,fallback) {
+      const version = photoVersions[id], token = sessionToken;
+      const marker=String(++photoSequence);
+      img.dataset.photoRequest=marker;
+      let src=fallback;
+      if (version) {
+        try { src=await fetchDishPhoto(id,version); } catch { /* Existing menu image remains available. */ }
+      }
+      if (img.dataset.photoRequest===marker && token===sessionToken && img.isConnected) img.src=src;
+    }
+    const lazyDishPhotos = typeof IntersectionObserver==='undefined' ? null : new IntersectionObserver(entries=>{
+      for (const entry of entries) if (entry.isIntersecting) {
+        const img=entry.target;
+        lazyDishPhotos.unobserve(img);
+        showDishPhoto(img,img.dataset.dish,img.dataset.fallback);
+      }
+    },{rootMargin:'160px'});
+    function observeDishPhotos(grid) {
+      for (const img of grid.querySelectorAll('img[data-dish]')) {
+        if (lazyDishPhotos) lazyDishPhotos.observe(img);
+        else showDishPhoto(img,img.dataset.dish,img.dataset.fallback);
+      }
+    }
+    function fillPhotoCategories() {
+      const select=photoEl('category');
+      const current=select.value;
+      select.replaceChildren(...[...new Set(menuData.map(item=>item.category))].map(c=>new Option(c,c)));
+      if ([...select.options].some(o=>o.value===current)) select.value=current;
+      fillPhotoDishes();
+    }
+    function fillPhotoDishes() {
+      const select=photoEl('dish'), previous=select.value;
+      select.replaceChildren(...menuData.filter(i=>i.category===photoEl('category').value).map(i=>new Option(i.name,i.id)));
+      if ([...select.options].some(o=>o.value===previous)) select.value=previous;
+      resetPhotoChoice();
+    }
+    function resetPhotoChoice() {
+      photoChoice=null;
+      const img=photoEl('preview');
+      img.dataset.photoRequest=String(++photoSequence);
+      img.hidden=true;
+      img.removeAttribute('src');
+      photoEl('file').value='';
+      photoEl('save').disabled=true;
+      photoEl('status').textContent='';
+      const item=menuData.find(i=>i.id===photoEl('dish').value);
+      if (item) showDishPhoto(img,item.id,photoDefault(item));
+    }
+    async function preparePhotoChoice() {
+      const input=photoEl('file'), file=input.files[0];
+      if (!file) return resetPhotoChoice();
+      const draft={id:photoEl('dish').value,previous:photoVersions[photoEl('dish').value] || ''};
+      photoChoice=draft;
+      photoEl('preview').dataset.photoRequest=String(++photoSequence);
+      photoEl('save').disabled=true;
+      photoEl('status').textContent='Подготовка фото…';
+      const url=URL.createObjectURL(file);
+      try {
+        if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>25*1024*1024)
+          throw Error('Выберите JPEG, PNG или WebP размером до 25 МБ.');
+        const img=new Image(); img.src=url; await img.decode();
+        const canvas=document.createElement('canvas');
+        let scale=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight));
+        for (;;) {
+          canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+          canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+          const ctx=canvas.getContext('2d');
+          ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+          ctx.drawImage(img,0,0,canvas.width,canvas.height);
+          draft.jpeg=canvas.toDataURL('image/jpeg',0.84).split(',')[1];
+          if (draft.jpeg && draft.jpeg.length<=320000) break;
+          if (Math.max(canvas.width,canvas.height)<200) throw Error('Не удалось подготовить фото.');
+          scale*=0.78;
+        }
+        if (photoChoice!==draft) return;
+        photoEl('preview').src='data:image/jpeg;base64,'+draft.jpeg;
+        photoEl('save').disabled=false;
+        photoEl('status').textContent='Проверьте фото и нажмите «Сохранить фото».';
+      } catch(err) {
+        if (photoChoice===draft) {photoChoice=null; photoEl('status').textContent=err.message || 'Не удалось прочитать файл.';}
+      } finally {URL.revokeObjectURL(url);}
+    }
+    async function saveChosenPhoto() {
+      const draft=photoChoice, token=sessionToken;
+      if (currentStaff?.role!=='admin' || !draft?.jpeg || draft.id!==photoEl('dish').value || document.getElementById('dish-photo-controls').disabled) return;
+      const controls=document.getElementById('dish-photo-controls');controls.disabled=true;
+      photoEl('status').textContent='Сохранение фото…';
+      try {
+        const result=await api('save_photo',draft);
+        if (token!==sessionToken) return;
+        if (!result.ok || result.id!==draft.id || !result.revision) throw Error();
+        photoVersions[draft.id]=result.revision;
+        photoLoads.set(draft.id+':'+result.revision,Promise.resolve('data:image/jpeg;base64,'+draft.jpeg));
+        renderMenu(); renderAllergens(); renderFlashcard();
+        resetPhotoChoice(); photoEl('status').textContent='Фото сохранено.';
+      } catch(err) {
+        if (token===sessionToken) photoEl('status').textContent=err.message || 'Не удалось сохранить фото. Проверьте подключение.';
+      } finally {controls.disabled=false;}
+    }
+
     function getDishImageHtml(item, heightClass = "aspect-video") {
       const src = item.image ? item.image : `images/${item.id}.jpg`;
 
       return `
-        <div class="hidden relative w-full ${heightClass} mb-3 rounded-xl overflow-hidden bg-slate-950 border border-slate-800/80">
+        <div class="${photoVersions[item.id] ? '' : 'hidden'} relative w-full ${heightClass} mb-3 rounded-xl overflow-hidden bg-slate-950 border border-slate-800/80">
           <img 
-            src="${html(src)}" 
+             ${photoVersions[item.id] ? `data-dish="${html(item.id)}" data-fallback="${html(src)}"` : `src="${html(src)}"`} 
             alt="${html(item.name)}" 
             loading="lazy"
             onload="this.parentElement.classList.remove('hidden')"
@@ -1747,6 +1880,7 @@
           const data = await api('sync', {}, token);
           if (sessionToken !== token) return;
           if (!Array.isArray(data.customMenu)) throw Error();
+          photoVersions = data.photos || {};
           const cached = readList(menuKey, validItem);
           const merged = mergedMenu(cached, data.customMenu.filter(validItem));
           localStorage.setItem(menuKey, JSON.stringify(merged));
@@ -1755,6 +1889,7 @@
           renderCategories(); renderMenu(); renderAllergens(); initFlashcards();
           cloudResults = currentStaff.role === 'admin' && Array.isArray(data.results) ? data.results : [];
           renderAdminResultsTable();
+          if (currentStaff.role === "admin" && !photoChoice && !document.getElementById("section-admin").classList.contains("hidden")) fillPhotoCategories();
           badge.textContent = pendingRows(prefix).length ? 'Есть неподтверждённые записи' : 'Синхронизировано';
           if (showAlert) alert(badge.textContent);
         } catch {
@@ -1894,6 +2029,7 @@
       document.getElementById('items-count').textContent = `Найдено позиций: ${filtered.length} из ${menuData.length}`;
 
       const grid = document.getElementById('menu-grid');
+      if (lazyDishPhotos) grid.querySelectorAll('img[data-dish]').forEach(img=>lazyDishPhotos.unobserve(img));
       if (filtered.length === 0) {
         grid.innerHTML = `<div class="col-span-full bg-slate-900 p-8 rounded-2xl text-center text-slate-400 border border-slate-800">Ничего не найдено по запросу «${html(query)}».</div>`;
         return;
@@ -1925,6 +2061,7 @@
           </div>
         </div>
       `}).join('');
+      observeDishPhotos(grid);
     }
 
     // ================= ЛОГИКА ВКЛАДКИ АЛЛЕРГЕНОВ =================
@@ -2047,6 +2184,7 @@
           : allergenMode === 'unknown' ? `Требуют уточнения: ${filtered.length} из ${pool.length}` : `Есть признаки в составе: ${filtered.length} из ${pool.length}`;
       }
 
+      if (lazyDishPhotos) grid.querySelectorAll('img[data-dish]').forEach(img=>lazyDishPhotos.unobserve(img));
       if (filtered.length === 0) {
         grid.innerHTML = `<div class="col-span-full bg-slate-900 p-8 rounded-2xl text-center text-slate-400 border border-slate-800">Нет позиций по заданным критериям аллергенов.</div>`;
         return;
@@ -2087,6 +2225,7 @@
           </div>
         `;
       }).join('');
+      observeDishPhotos(grid);
     }
 
     // ================= ЛОГИКА ФЛЕШ-КАРТОЧЕК =================
@@ -2120,7 +2259,7 @@
 
       const frontImg = document.getElementById('fc-front-img');
       frontImg.classList.add('hidden');
-      frontImg.src = card.image ? card.image : `images/${card.id}.jpg`;
+      showDishPhoto(frontImg,card.id,photoDefault(card));
 
       document.getElementById('fc-front-cat').textContent = card.category;
       document.getElementById('fc-front-name').textContent = card.name;
