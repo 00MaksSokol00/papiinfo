@@ -35,6 +35,8 @@
     #help-panel form button{background:#f59e0b;color:#0f172a;border-radius:8px;width:40px;height:38px}
     body:has(#help-widget:not([hidden])){padding-bottom:72px}
 
+.ops-home,.ops-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}.ops-home button,.ops-card,.ops-admin{background:#0f172a;border:1px solid #334155;border-radius:14px;padding:1rem}.ops-home button{text-align:left;color:#fde68a;font-weight:700}.ops-home small{display:block;color:#cbd5e1;font-weight:400;margin-top:.3rem}.ops-nav,.ops-bar{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}.ops-bar h2,.ops-card h3{font-size:1.1rem;font-weight:700}.ops-card p,.ops-card li{margin:.45rem 0}.ops-card select,.ops-admin select,.ops-admin textarea{background:#020617;color:white;border:1px solid #475569;padding:.5rem;border-radius:6px;width:100%}.ops-nav button,.ops-card button,.ops-admin button,.ops-bar button,.ops-link{border-radius:8px;padding:.45rem .7rem;background:#263448;font-size:.88rem}.ops-nav button[aria-current=true],.ops-card button.primary{background:#f59e0b;color:#111827}.ops-card button:disabled{opacity:.45}.ops-card label,.ops-admin label{display:block;font-size:.85rem;color:#cbd5e1;margin:.5rem 0}.ops-photo{max-height:290px;width:100%;object-fit:contain;margin:.75rem auto}.ops-list{display:grid;gap:.55rem}.ops-list li{border-bottom:1px solid #334155;padding:.3rem 0}.ops-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin:.75rem 0}.help-avatar{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none}.help-row{display:flex;align-items:flex-start;gap:6px}.help-row .help-msg{max-width:calc(100% - 36px)}#help-panel header strong{margin-right:auto}@media(max-width:540px){.ops-home,.ops-pair{grid-template-columns:1fr}}
+
   </style>
   <link rel="manifest" href="/manifest.json">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -97,7 +99,14 @@
   <main class="max-w-7xl mx-auto w-full px-4 py-6 flex-1 flex flex-col">
 
     <!-- ВКЛАДКА 1: МЕНЮ -->
+    <section id="section-tools" class="hidden space-y-4">
+  <div class="ops-bar"><button onclick="switchTab('menu')">← Меню</button><h2 id="ops-title"></h2></div>
+  <nav id="ops-nav" class="ops-nav" aria-label="Инструменты"></nav>
+  <div id="ops-view" class="ops-card"></div>
+</section>
+
     <section id="section-menu" class="space-y-5">
+      <div class="ops-home"><button onclick="openOps('compare')">Подсказка на смене<small>Сравнить блюда, рассказать гостю, посмотреть изменения</small></button><button onclick="openOps('photo')">Подготовиться к сдаче<small>Фото, повтор ошибок и сдача по разделам</small></button></div>
       <div class="bg-slate-900 p-4 rounded-2xl shadow-sm border border-slate-800 space-y-3">
         <div class="flex flex-col sm:flex-row gap-3">
           <div class="relative flex-1">
@@ -482,6 +491,8 @@
           <h3 id="quiz-result-title" class="text-2xl font-extrabold text-white">Результат теста</h3>
           <p id="quiz-result-subtitle" class="text-slate-400 mt-1 mb-6"></p>
           <div id="sync-status" class="text-xs text-amber-400 mb-5 font-medium">Отправка результата в Google Таблицу...</div>
+          <button class="ops-link" onclick="openOps('errors')">Повторить мои ошибки</button>
+          <button class="ops-link" onclick="openOps('sections')">Прогресс по разделам</button>
           <button onclick="startNewRandomQuiz()" class="px-6 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl shadow transition">Пройти ещё раз</button>
 
           <div id="quiz-mistakes-box" class="hidden mt-8 text-left max-w-3xl mx-auto">
@@ -494,6 +505,7 @@
 
     <!-- ВКЛАДКА 6: АДМИН-ПАНЕЛЬ (ОБЛАЧНАЯ СИНХРОНИЗАЦИЯ И ЖУРНАЛ ОЦЕНОК) -->
     <section id="section-admin" class="hidden space-y-6">
+      <div class="ops-admin"><h3>Сдача по разделам</h3><button onclick="sectionProgress(opsEl('manager-progress'),true)">Показать прогресс сотрудников</button><div id="manager-progress"></div></div>
       <section class="bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-3">
         <h3 class="text-lg font-bold">Фото блюд</h3>
         <form id="dish-photo-form" class="space-y-3" onsubmit="event.preventDefault(); saveChosenPhoto()">
@@ -508,6 +520,11 @@
           </fieldset>
           <p id="photo-status" role="status" class="text-sm text-slate-300"></p>
         </form>
+          <details class="ops-admin"><summary>Как рассказать гостю · редактировать выбранное блюдо</summary>
+            <label>Коротко о блюде<textarea id="note-pitch" maxlength="600"></textarea></label>
+            <label>Уточнить при заказе<textarea id="note-ask" maxlength="600"></textarea></label>
+            <label>Проверить перед отдачей<textarea id="note-serve" maxlength="600"></textarea></label>
+            <button onclick="saveGuestNote()">Сохранить формулировки</button><p role="status" id="note-status"></p></details>
       </section>
 
       <div class="bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-800">
@@ -591,7 +608,7 @@
   </main>
   <aside id="help-widget" hidden aria-label="Помощник портала" onkeydown="if(event.key==='Escape') toggleHelp(false)">
     <section id="help-panel" hidden role="dialog" aria-label="Чат по меню и правилам">
-      <header><strong>Нормуль · помощник</strong><button type="button" aria-label="Закрыть чат" onclick="toggleHelp(false)">×</button></header>
+      <header><img class="help-avatar" src="images/normul.png" alt=""><strong>Нормуль · помощник</strong><button type="button" aria-label="Закрыть чат" onclick="toggleHelp(false)">×</button></header>
       <div id="help-log" role="log" aria-live="polite" aria-relevant="additions"></div>
       <form onsubmit="event.preventDefault(); const input=this.elements.question; const text=input.value; input.value=''; askHelp(text); input.focus()">
         <input id="help-question" name="question" aria-label="Вопрос помощнику" placeholder="Ваш вопрос…" maxlength="320" required autocomplete="off">
@@ -1288,7 +1305,7 @@
       if (open) {
         if (!chatById('log').childElementCount) {
           chatMessage('Спросите о блюде или о работе в зале.', false,
-            ['Что входит в рамен?', 'Гость недоволен', 'Тайминги подачи']);
+            ['Сравни блюда','Проверь меня по фото','Подскажи по подаче','Давай потренируемся']);
         }
         chatById('question').focus();
       } else if (!chatById('widget').hidden) trigger.focus();
@@ -1297,7 +1314,12 @@
       const log = chatById('log'), bubble = document.createElement('div');
       bubble.className = mine ? 'help-msg help-mine' : 'help-msg';
       bubble.textContent = value;
-      log.appendChild(bubble);
+      if(mine)log.appendChild(bubble);
+      else {
+        const row=document.createElement('div'),avatar=document.createElement('img');
+        row.className='help-row';avatar.className='help-avatar';avatar.src='images/normul.png';avatar.alt='';
+        row.append(avatar,bubble);log.appendChild(row);
+      }
       for (const label of choices) {
         const chip = document.createElement('button');
         chip.type = 'button'; chip.textContent = label; chip.className = 'help-choice';
@@ -1323,7 +1345,7 @@
         lines.push(...Array.from(summary.children, node => node.textContent),
           'При аллергии уточните состав соусов и риск перекрёстного контакта у кухни.');
       } else if (/подач|пода[ею]|сервир|прибор/.test(q)) {
-        lines.push(item.serving, item.waiterNote || '');
+        lines.push(item.serving, guestFields(item).serve===item.serving?'':guestFields(item).serve);
       } else if (/допродаж|предложить/.test(q)) {
         lines.push(getUpsellSuggestion(item));
       } else if (!/цен[ау]|стоит|грамм|вес/.test(q)) {
@@ -1338,7 +1360,24 @@
       const question = raw.trim().slice(0,320);
       if (!question || !currentStaff || isExamInProgress) return;
       chatMessage(question, true);
-      const q = chatNorm(question), terms = chatTerms(q);
+      let q=chatNorm(question);
+      if(/сравни/.test(q))return openOps('compare');
+      if(/по фото|по фотографии/.test(q))return openOps('photo');
+      if(q==='подскажи по подаче'){
+        if(lastChatDish)return showChatDish(lastChatDish,'подача');
+        helpIntent='serve';return chatMessage('Назовите блюдо, для которого нужна подача.');
+      }
+      if(q==='давай потренируемся'){
+        helpIntent='guest';return chatMessage('Я гость. Хочу ролл с лососем и огурцом. Какой ролл из меню предложите?');
+      }
+      if(helpIntent==='guest'){
+        const i=menuData.find(i=>i.category.toLowerCase().includes('ролл') && (' '+q+' ').includes(' '+chatNorm(i.name)+' '));
+        if(!i)return chatMessage('Напишите полное название одного ролла из меню.');
+        helpIntent='';const fits=/лосос/i.test(i.ingredients)&&/огур/i.test(i.ingredients);
+        return chatMessage((fits?'Подходит. ':'Проверьте оба ингредиента. ')+i.name+' — '+i.ingredients,false,['Давай потренируемся','Подскажи по подаче']);
+      }
+      if(helpIntent==='serve'){q='подача '+q;helpIntent='';}
+      const terms=chatTerms(q);
       const exact = menuData.filter(i => (' '+q+' ').includes(' '+chatNorm(i.name)+' '))
         .sort((a,b) => b.name.length-a.name.length);
       if (exact.length) return showChatDish(exact[0],q);
@@ -1381,6 +1420,198 @@
       chatMessage('Не нашёл ответа в меню и правилах. Напишите название блюда или уточните тему.',false,['Рамен','Штрафы','Конфликты']);
     }
 
+    const opsLabels = {compare:'Сравнить блюда',pitch:'Как рассказать гостю',changes:'Что изменилось',photo:'Тренировка по фото',errors:'Мои ошибки',sections:'Сдача по разделам'};
+    const opsGroups = {shift:['compare','pitch','changes'],study:['photo','errors','sections']};
+    let opsTab='', opsPage=0, opsPhotos=[], opsPhotoIndex=0, opsNotes={}, specialQuiz=null, helpIntent='', noteBase='', noteDirty=false;
+    const opsEl=id=>document.getElementById(id);
+    const opsItem=id=>menuData.find(i=>i.id===id);
+    const opsOptions=(items,value)=>items.map(([id,name])=>`<option value="${html(id)}" ${id===value?'selected':''}>${html(name)}</option>`).join('');
+    const opsCats=()=>[...new Set(menuData.map(i=>i.category))];
+    const opsLocal=label=>'papino_'+label+'_'+currentStaff.id;
+    function opsRead(label,fallback){try{return JSON.parse(localStorage.getItem(opsLocal(label)))??fallback;}catch{return fallback;}}
+    function opsWrite(label,value){try{localStorage.setItem(opsLocal(label),JSON.stringify(value));return true;}catch{return false;}}
+    function openOps(tab) {
+      if (!currentStaff || isExamInProgress) return;
+      toggleHelp(false);switchTab('tools');opsTab=tab;opsPage++;
+      const group=opsGroups.shift.includes(tab)?'shift':'study';
+      opsEl('ops-title').textContent=group==='shift'?'Подсказка на смене':'Подготовиться к сдаче';
+      opsEl('ops-nav').innerHTML=opsGroups[group].map(k=>`<button aria-current="${k===tab}" onclick="openOps('${k}')">${opsLabels[k]}</button>`).join('');
+      const catSelect='<label>Раздел меню<select id="ops-cat">'+opsOptions(opsCats().map(c=>[c,c]))+'</select></label>';
+      const view=opsEl('ops-view');
+      view.innerHTML='<h3>'+opsLabels[tab]+'</h3>';
+      if (['compare','pitch','photo','sections'].includes(tab)) view.insertAdjacentHTML('beforeend',catSelect);
+      view.insertAdjacentHTML('beforeend','<div id="ops-body"></div>');
+      if (opsEl('ops-cat')) opsEl('ops-cat').onchange=renderOpsBody;
+      renderOpsBody();
+    }
+    function renderOpsBody() {
+      opsPage++;
+      const b=opsEl('ops-body'), cat=opsEl('ops-cat')?.value;
+      const pool=menuData.filter(i=>i.category===cat);
+      if (opsTab==='compare'||opsTab==='pitch'){
+        const options=opsOptions(pool.map(i=>[i.id,i.name]));
+        b.innerHTML='<div class="ops-pair"><label>Блюдо<select id="ops-a">'+options+'</select></label>'+
+          (opsTab==='compare'?'<label>Сравнить с<select id="ops-b">'+options+'</select></label>':'')+'</div><div id="ops-result"></div>';
+        if(opsEl('ops-b')){
+          const second=opsEl('ops-b');
+          second.selectedIndex=Math.min(1,pool.length-1);
+          const label=document.createElement('label'),category=document.createElement('select');
+          label.textContent='Раздел для сравнения';label.appendChild(category);
+          category.innerHTML=opsOptions(opsCats().map(c=>[c,c]),cat);
+          second.parentElement.before(label);
+          category.onchange=()=>{
+            second.innerHTML=opsOptions(menuData.filter(i=>i.category===category.value).map(i=>[i.id,i.name]));
+            if(second.value===opsEl('ops-a').value && second.options.length>1)second.selectedIndex=1;
+            opsDishResult();
+          };
+        }
+        for(const el of [opsEl('ops-a'),opsEl('ops-b')])if(el)el.onchange=opsDishResult;
+        opsDishResult();
+      }else if(opsTab==='photo'){
+        opsPhotos=shuffleArray(pool);opsPhotoIndex=0;
+        b.innerHTML='<img id="ops-image" class="ops-photo" alt="Блюдо для тренировки" hidden><p id="ops-answer" aria-live="polite"></p><div class="ops-actions"><button id="ops-reveal" disabled>Показать ответ</button><button id="ops-next" disabled>Следующее фото</button></div>';
+        opsEl('ops-next').onclick=nextOpsPhoto;nextOpsPhoto();
+      }else if(opsTab==='changes') renderChanges();
+      else if(opsTab==='errors') showMistakeBank();
+      else if(opsTab==='sections'){
+        const available=pool;
+        b.innerHTML='<p>До 10 блюд из раздела. Назовите состав. Для позиций без опубликованного состава выберите цену. Для зачёта нужно 60% верных ответов.</p><button class="primary" id="ops-start-section" '+(!available.length?'disabled':'')+'>Сдать раздел · '+Math.min(10,available.length)+' вопросов</button><div id="ops-progress"></div>';
+        opsEl('ops-start-section').onclick=()=>startSpecial('section',cat,shuffleArray(available).slice(0,10).map(i=>i.ingredientsUnlisted ? {badge:'Сдача · '+cat,type:'choice',item:i,question:'Сколько стоит '+i.name+'?',correct:i.price+' ₽',options:shuffleArray([i.price+' ₽',(Number(i.price)+10)+' ₽',(Number(i.price)+30)+' ₽'])} : ({badge:'Сдача · '+cat,type:'manual',item:i,correct:cleanIngredientsForQuiz(i),question:'Назовите состав: '+i.name})));
+        showSectionProgress();
+      }
+    }
+    function guestFields(i){
+      const note=opsNotes[i.id]||{};
+      const ingredients=i.ingredients.split(',').slice(0,4).map(x=>x.trim()).join(', ');
+      return {pitch:note.pitch||(i.ingredientsUnlisted?'Состав уточняем по техкарте.':i.name+' — '+ingredients+'.'),
+        ask:note.ask||'Уточните пожелания гостя и ограничения по продуктам.',serve:note.serve||i.waiterNote||i.serving};
+    }
+    function opsDishResult(){
+      const a=opsItem(opsEl('ops-a').value),out=opsEl('ops-result');if(!a)return;
+      if(opsTab==='pitch'){
+        const x=guestFields(a);out.innerHTML='<p><b>Гостю</b> · '+html(x.pitch)+'</p><p><b>При заказе</b> · '+html(x.ask)+'</p><p><b>Перед отдачей</b> · '+html(x.serve)+'</p>';return;
+      }
+      const b=opsItem(opsEl('ops-b').value);if(!b||a.id===b.id){out.textContent='Выберите два разных блюда.';return;}
+      function side(i,other){
+        const list=i.ingredients.split(',').map(x=>x.trim());
+        const common=new Set(other.ingredients.split(',').map(chatNorm));
+        return '<article><h3>'+html(i.name)+'</h3><p>'+html(i.weight)+' · '+html(i.price)+' ₽</p><p><b>Отличия в опубликованном составе</b></p><p>'+html(list.filter(x=>!common.has(chatNorm(x))).join(', ')||'Составы совпадают по списку ингредиентов.')+'</p><p><b>Подача</b> · '+html(i.serving)+'</p><p>'+html(i.waiterNote||'')+'</p></article>';
+      }
+      out.innerHTML='<div class="ops-pair">'+side(a,b)+side(b,a)+'</div>';
+    }
+    async function nextOpsPhoto(){
+      const req=++opsPage,img=opsEl('ops-image'), answer=opsEl('ops-answer');
+      img.hidden=true;opsEl('ops-reveal').disabled=true;opsEl('ops-next').disabled=true;
+      answer.textContent='Ищем фото…';
+      // Load a few candidates together so missing legacy images do not stall the whole category.
+      while(opsPhotoIndex<opsPhotos.length && req===opsPage){
+        const chunk=opsPhotos.slice(opsPhotoIndex,opsPhotoIndex+4);
+        const checked=await Promise.all(chunk.map(async i=>{
+          let src=photoDefault(i);
+          if(photoVersions[i.id])try{src=await fetchDishPhoto(i.id,photoVersions[i.id]);}catch{}
+          const probe=new Image();probe.src=src;try{await probe.decode();return src;}catch{return '';}
+        }));
+        if(req!==opsPage||!img.isConnected)return;
+        const ix=checked.findIndex(Boolean);
+        if(ix<0){opsPhotoIndex+=chunk.length;continue;}
+        const i=chunk[ix];opsPhotoIndex+=ix+1;img.src=checked[ix];img.hidden=false;
+        answer.textContent='Назовите блюдо и его состав.';
+        opsEl('ops-reveal').disabled=false;opsEl('ops-next').disabled=false;
+        opsEl('ops-reveal').onclick=()=>{answer.textContent=i.name+' · '+i.ingredients;opsEl('ops-reveal').disabled=true;};return;
+      }
+      if(req===opsPage)answer.textContent='Доступных фотографий больше нет. Выберите другой раздел или начните тренировку заново.';
+    }
+    function noteEditor(){
+      if(currentStaff?.role!=='admin')return;
+      const id=photoEl('dish').value,i=opsItem(id);if(!i)return;
+      const fields=guestFields(i);
+      noteBase=opsNotes[id]?.rev||'';noteDirty=false;
+      for(const k of ['pitch','ask','serve']){
+        opsEl('note-'+k).value=fields[k];
+        opsEl('note-'+k).oninput=()=>{noteDirty=true;};
+      }
+      opsEl('note-status').textContent='';
+    }
+    async function saveGuestNote(){
+      if(currentStaff?.role!=='admin')return;
+      const id=photoEl('dish').value,token=sessionToken,data={id,previous:noteBase};
+      for(const k of ['pitch','ask','serve'])data[k]=opsEl('note-'+k).value.trim();
+      const status=opsEl('note-status');status.textContent='Сохранение…';
+      try{const r=await api('save_guest_note',data);if(token!==sessionToken)return;opsNotes[id]=r.note;
+        if(photoEl('dish').value===id){noteBase=r.note.rev;noteDirty=false;status.textContent='Сохранено.';renderMenu();}}
+      catch(e){if(token===sessionToken)status.textContent=e.message;}
+    }
+
+    function catalogState(){
+      return Object.fromEntries(menuData.map(i=>[i.id,{name:i.name,price:i.price,ingredients:i.ingredients,weight:i.weight,serve:guestFields(i).serve}]));
+    }
+    function renderChanges(){
+      const current=catalogState(),before=opsRead('catalog_seen',null),changes=[];
+      if(before){
+        for(const [id,item] of Object.entries(current)){
+          const old=before[id];if(!old){changes.push('Добавлено: '+item.name);continue;}
+          const tags=[];
+          if(String(old.price)!==String(item.price))tags.push('цена '+old.price+' → '+item.price+' ₽');
+          if(old.ingredients!==item.ingredients)tags.push('новый состав: '+item.ingredients);
+          if(old.weight!==item.weight)tags.push('выход '+old.weight+' → '+item.weight);
+          if(old.serve!==item.serve)tags.push('подача: '+item.serve);
+          if(old.name!==item.name)tags.push('прежнее название: '+old.name);
+          if(tags.length)changes.push(item.name+' — '+tags.join('. '));
+        }
+        for(const [id,i] of Object.entries(before))if(!current[id])changes.push('Убрано: '+i.name);
+      }else{
+        changes.push(...menuData.filter(i=>i.id.startsWith('CP-')).map(i=>'Добавлено: '+i.name));
+        changes.push('Убраны десерты и пивные тарелки «Баден-Баден» и «Кёльн».','Уточнена подача 26 блюд по памятке официанта.');
+      }
+      opsEl('ops-body').innerHTML='<p>Обновления с последнего просмотра на этом устройстве.</p>'+
+        (changes.length?'<ul class="ops-list">'+changes.map(x=>'<li>'+html(x)+'</li>').join('')+'</ul><button id="changes-seen">Отметить просмотренным</button>':'<p>Новых изменений нет.</p>');
+      if(opsEl('changes-seen'))opsEl('changes-seen').onclick=()=>{if(opsWrite('catalog_seen',current))renderChanges();else alert('Не удалось сохранить отметку на устройстве.');};
+    }
+    function mistakeKey(q){return JSON.stringify([q.item.id||q.item.name,q.question,q.correct]);}
+    function storedMistakes(){
+      return opsRead('mistakes',[]).filter(entry=>{
+        if(!entry.id)return true;
+        const i=opsItem(entry.id);return i && i.ingredients===entry.ingredients;
+      });
+    }
+    function rememberQuestion(q,perfect,chosen,missing){
+      if(!currentStaff)return;
+      const key=mistakeKey(q),list=storedMistakes().filter(e=>e.key!==key);
+      if(!perfect)list.push({key,id:q.item.id||'',ingredients:q.item.ingredients,chosen,missing:missing||[],
+        question:{question:q.question,type:q.type,correct:q.correct,badge:q.badge,options:q.options,item:{id:q.item.id,name:q.item.name,category:q.item.category,ingredients:q.item.ingredients}}});
+      opsWrite('mistakes',list);
+    }
+    function showMistakeBank(){
+      const bank=storedMistakes(),body=opsEl('ops-body');
+      body.innerHTML='<p>Ошибки вашего аккаунта на этом устройстве. Полностью верный ответ убирает вопрос из списка.</p>'+
+        (bank.length?'<button id="retry-errors" class="primary">Повторить · '+Math.min(10,bank.length)+'</button><ul class="ops-list">'+bank.map(e=>'<li><strong>'+html(e.question.question)+'</strong><br>Ваш ответ: '+html(e.chosen)+(e.missing.length?'<br>Пропущено: '+html(e.missing.join(', ')):'')+'</li>').join('')+'</ul>':'<p>Пока нет сохранённых ошибок.</p>');
+      if(bank.length)opsEl('retry-errors').onclick=()=>startSpecial('errors','',shuffleArray(bank).slice(0,10).map(e=>({...e.question,item:opsItem(e.id)||e.question.item})));
+    }
+    function startSpecial(kind,cat,questions){
+      if(!questions.length||isExamInProgress)return;
+      switchTab('quiz');specialQuiz={kind,cat};quizQuestions=questions;currentQIndex=0;quizScore=0;quizMistakes=[];
+      if(kind==='section'){setNavigationLock(true);startExamTimer();}
+      opsEl('quiz-result-area').classList.add('hidden');opsEl('quiz-active-area').classList.remove('hidden');renderCurrentQuestion();
+    }
+    async function sectionProgress(target,admin){
+      const token=sessionToken;
+      target.textContent='Загрузка результатов…';
+      try{
+        const r=await api('section_progress');
+        if(token!==sessionToken||!target.isConnected)return;
+        const cats=opsCats(), rows=r.rows||[], staff=r.staff||[];
+        const groups=admin?staff:[{id:currentStaff.id,name:currentStaff.name}];
+        target.innerHTML=groups.map(person=>{
+          const records=rows.filter(x=>String(x.id)===String(person.id));
+          const lines=cats.map(c=>{const entry=records.find(x=>x.category===c);
+            return '<li>'+html(c)+' · '+(entry?((entry.pct>=60?'Сдан':'Пересдача')+' · '+entry.pct+'%'):'Ещё не сдан')+'</li>';}).join('');
+          const passed=records.filter(x=>cats.includes(x.category)&&x.pct>=60).length;
+          return '<details '+(admin?'':'open')+'><summary>'+html(person.name)+' · сдано '+passed+' из '+cats.length+'</summary><ul>'+lines+'</ul></details>';
+        }).join('');
+      }catch(e){if(token===sessionToken && target.isConnected)target.textContent='Не удалось получить прогресс. Проверьте подключение и версию Code.gs.';}
+    }
+    function showSectionProgress(){sectionProgress(opsEl('ops-progress'),false);}
+
     function completeLogin(staff) {
       updateHelpAccess();
       document.getElementById('login-screen').classList.add('hidden');
@@ -1403,6 +1634,7 @@
         return;
       }
       api('logout').catch(() => {});
+      opsPage++;opsNotes={};specialQuiz=null;helpIntent='';
       currentStaff = null;
       photoVersions={}; photoLoads.clear(); photoChoice=null;
       updateHelpAccess();
@@ -1420,11 +1652,11 @@
     function switchTab(tab) {
       if (tab === 'admin' && currentStaff?.role !== 'admin') return;
       if (isExamInProgress && tab !== 'quiz') {
-        alert('🔒 Во время сдачи экзамена (30 вопросов) переход в разделы «Меню», «Аллергены», «Карточки» и «Свод Правил» заблокирован!');
+        alert('🔒 Во время сдачи переход в разделы «Меню», «Аллергены», «Карточки» и «Свод Правил» заблокирован!');
         return;
       }
 
-      ['menu', 'allergens', 'cards', 'rules', 'quiz', 'admin'].forEach(t => {
+      ['menu', 'allergens', 'cards', 'rules', 'quiz', 'admin','tools'].forEach(t => {
         const sec = document.getElementById('section-' + t);
         if (sec) sec.classList.add('hidden');
         const btn = document.getElementById('tab-' + t);
@@ -1747,6 +1979,7 @@
       photoEl('status').textContent='';
       const item=menuData.find(i=>i.id===photoEl('dish').value);
       if (item) showDishPhoto(img,item.id,photoDefault(item));
+      noteEditor();
     }
     async function preparePhotoChoice() {
       const input=photoEl('file'), file=input.files[0];
@@ -1880,6 +2113,7 @@
           const data = await api('sync', {}, token);
           if (sessionToken !== token) return;
           if (!Array.isArray(data.customMenu)) throw Error();
+          opsNotes=data.guestNotes || {};
           photoVersions = data.photos || {};
           const cached = readList(menuKey, validItem);
           const merged = mergedMenu(cached, data.customMenu.filter(validItem));
@@ -1889,7 +2123,7 @@
           renderCategories(); renderMenu(); renderAllergens(); initFlashcards();
           cloudResults = currentStaff.role === 'admin' && Array.isArray(data.results) ? data.results : [];
           renderAdminResultsTable();
-          if (currentStaff.role === "admin" && !photoChoice && !document.getElementById("section-admin").classList.contains("hidden")) fillPhotoCategories();
+          if (currentStaff.role === "admin" && !photoChoice && !noteDirty && !document.getElementById("section-admin").classList.contains("hidden")) fillPhotoCategories();
           badge.textContent = pendingRows(prefix).length ? 'Есть неподтверждённые записи' : 'Синхронизировано';
           if (showAlert) alert(badge.textContent);
         } catch {
@@ -2047,6 +2281,7 @@
             </div>
             <h3 class="text-base font-extrabold text-white mb-2">${highlightText(item.name, query)}</h3>
             <p class="text-xs text-slate-300 leading-relaxed mb-3"><strong class="text-slate-200">Состав:</strong> ${highlightText(item.ingredients, query)}</p>
+            <details class="mb-2 text-sm"><summary>Как рассказать гостю</summary><p>${html(guestFields(item).pitch)}</p><p>При заказе: ${html(guestFields(item).ask)}</p><p>Перед отдачей: ${html(guestFields(item).serve)}</p></details>
             ${allergenSummary(item)}
             ${item.waiterNote ? '<p class="text-xs text-sky-300 mb-3"><strong>При подаче:</strong> ' + html(item.waiterNote) + '</p>' : ''}
             ${upsellText && item.category !== 'Соуса' ? `
@@ -2641,6 +2876,7 @@
     }
     function startNewRandomQuiz() {
       if (isExamInProgress) return;
+      specialQuiz=null;
       const countSelect = document.getElementById('quiz-count-select');
       const catSelect = document.getElementById('quiz-cat-select');
       const count = parseInt(countSelect.value, 10) || 10;
@@ -2698,6 +2934,7 @@
       const q = quizQuestions[currentQIndex];
       const chosen = q.options[idx];
       const isCorrect = (chosen === q.correct);
+      rememberQuestion(q,isCorrect,chosen,[]);
 
       if (isCorrect) {
         quizScore++;
@@ -2724,6 +2961,7 @@
       const q = quizQuestions[currentQIndex];
       const evalResult = evaluateManualIngredients(userInput, q.correct);
 
+      rememberQuestion(q,evalResult.isPerfect,userInput,evalResult.missingList);
       if (evalResult.isPassed) {
         quizScore++;
       }
@@ -2785,8 +3023,8 @@
         name: currentStaff ? currentStaff.name : "Гость",
         title: currentStaff ? currentStaff.title : "Сотрудник",
         id: currentStaff ? currentStaff.id : "—",
-        mode: (total >= 30 && !['CONFLICTS_ONLY', 'SERVING_ONLY', 'UPSELL_ONLY'].includes(selectedCatValue)) ? "Экзамен ✍️" : `Тест (${total} вопр.)`,
-        category: categoryLabel,
+        mode: specialQuiz?.kind==="section" ? "Сдача раздела" : specialQuiz?.kind==="errors" ? "Повтор ошибок" : (total >= 30 && !['CONFLICTS_ONLY', 'SERVING_ONLY', 'UPSELL_ONLY'].includes(selectedCatValue)) ? "Экзамен ✍️" : `Тест (${total} вопр.)`,
+        category: specialQuiz?.cat || (specialQuiz?.kind==="errors"?"Мои ошибки":categoryLabel),
         score: `${quizScore} / ${total}`,
         pct: pct
       });
