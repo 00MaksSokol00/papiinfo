@@ -8,7 +8,7 @@ export default async function handler(req, res) {
     return res.status(503).json({ok:false,error:'Настройте подключение к таблице.'});
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-    if (!body || JSON.stringify(body).length > 24000) return res.status(400).json({ok:false});
+    if (!body || JSON.stringify(body).length > (body.action === 'save_photo' ? 324000 : 24000)) return res.status(400).json({ok:false});
     const upstream = await fetch(endpoint, {
       method:'POST', headers:{'Content-Type':'application/json'},
       body:JSON.stringify({action:body.action, data:body.data, token:body.token, secret}),
